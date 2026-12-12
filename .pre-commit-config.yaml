@@ -21,7 +21,10 @@ repos:
       - id: trailing-whitespace
       - id: check-yaml
       - id: check-json
+        files: \.(json|excalidraw)$
+        types: [text]
       - id: check-toml
+
 
   # 3. Lint y formato de Python
   - repo: https://github.com/astral-sh/ruff-pre-commit
