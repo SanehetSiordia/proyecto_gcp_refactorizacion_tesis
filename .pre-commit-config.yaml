@@ -1,0 +1,48 @@
+# Hooks que se ejecutan antes de cada commit.
+# Objetivo: que ningún dato clínico, NSS o secreto llegue al repositorio.
+# Para poner las versiones más recientes: pre-commit autoupdate
+
+repos:
+  # 1. Secretos: llaves de GCP, tokens, contraseñas
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  # 2. Higiene general y archivos pesados (un PDF o un dataset pesan más de 500 KB)
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: detect-private-key
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+
+  # 3. Lint y formato de Python
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # 4. Tipos (por ahora solo el código del paquete; se ajusta en el paso 3)
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: v2.4.1
+    hooks:
+      - id: mypy
+        files: ^src/
+
+  # 5. Red adicional: patrón de NSS (gitleaks no lo conoce)
+  - repo: local
+    hooks:
+      - id: no-nss
+        name: Bloquear NSS en el código y la documentación
+        language: pygrep
+        entry: '(?i)nss\s*[:=]?\s*\d{10,11}'
+        exclude: ^tests/fixtures/
