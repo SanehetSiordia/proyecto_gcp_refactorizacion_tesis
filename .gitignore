@@ -1,0 +1,75 @@
+#Datos clínicos
+*.pdf
+*.pickle
+*.pkl
+*.csv
+*.parquet
+*.xlsx
+*.xls
+*.docx
+*.hc
+
+#Carpetas de datos
+data/
+datos/
+DatosClinicos/
+TextFiles/
+PickleFiles/
+Archivos_CSV/
+*_cifrados/
+
+#Volcados SQL
+*.sql.gz
+dump*.sql
+*_dump.sql
+
+#Secretos y credenciales
+.env
+.env.*
+*.key
+*.pem
+*-key.json
+credentials*.json
+service-account*.json
+application_default_credentials.json
+
+#Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+.terraform.tfstate.lock.info
+
+#Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+#Archivos comprimidos (pueden contener datos clínicos)
+*.zip
+*.7z
+*.rar
+*.tar.gz
+
+#IDE y sistema
+.idea/
+.vscode/*
+Thumbs.db
+.DS_Store
+desktop.ini
+
+#Excepciones explícitas
+!tests/fixtures/synthetic_pdfs/*.pdf
+!.vscode/extensions.json
+!*.tfvars.example
+!.env.example
