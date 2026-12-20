@@ -25,3 +25,28 @@ module "budget_cuenta" {
   nombre          = "ehr-fases-1-4"
   monto_mxn       = 200
 }
+
+module "kms" {
+  source = "../../modules/kms"
+
+  project_id = var.project_id
+  region     = var.region
+  llavero    = "ehr"
+  llaves     = ["raw"]
+
+  depends_on = [module.project_base]
+}
+
+module "bucket_raw" {
+  source = "../../modules/storage"
+
+  project_id = var.project_id
+  region     = var.region
+  nombre     = "${var.project_id}-ehr-raw"
+  kms_key_id = module.kms.llaves["raw"]
+
+  labels = {
+    componente = "raw"
+    fase       = "archivo"
+  }
+}
