@@ -23,3 +23,9 @@ variable "env" {
     error_message = "El ambiente debe ser dev o prod."
   }
 }
+
+variable "billing_account" {
+  description = "ID de la cuenta de facturación. Solo en terraform.tfvars."
+  type        = string
+  sensitive   = true
+}
