@@ -7,3 +7,8 @@ output "bucket_raw" {
   description = "Bucket de los PDF originales."
   value       = module.bucket_raw.nombre
 }
+
+output "datasets" {
+  description = "Datasets de BigQuery."
+  value       = module.bigquery.datasets
+}

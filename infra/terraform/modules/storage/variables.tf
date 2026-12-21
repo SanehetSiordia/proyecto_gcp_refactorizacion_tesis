@@ -35,3 +35,12 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "accesos" {
+  description = "Permisos sobre el bucket, por nombre."
+  type = map(object({
+    rol     = string
+    miembro = string
+  }))
+  default = {}
+}

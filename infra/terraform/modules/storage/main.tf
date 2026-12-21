@@ -43,3 +43,11 @@ resource "google_storage_bucket" "this" {
   # El bucket necesita que su cuenta interna ya pueda usar la llave.
   depends_on = [google_kms_crypto_key_iam_member.gcs]
 }
+
+resource "google_storage_bucket_iam_member" "this" {
+  for_each = var.accesos
+
+  bucket = google_storage_bucket.this.name
+  role   = each.value.rol
+  member = each.value.miembro
+}
