@@ -12,3 +12,8 @@ output "datasets" {
   description = "Datasets de BigQuery."
   value       = module.bigquery.datasets
 }
+
+output "alertas" {
+  description = "Alertas de seguridad activas."
+  value       = module.monitoring.alertas
+}

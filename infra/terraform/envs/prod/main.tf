@@ -111,3 +111,56 @@ module "bigquery" {
     }
   }
 }
+
+module "monitoring" {
+  source = "../../modules/monitoring"
+
+  project_id = var.project_id
+  correo     = var.correo_alertas
+
+  servicios_auditados = [
+    "cloudkms.googleapis.com",
+    "dlp.googleapis.com",
+    "storage.googleapis.com",
+  ]
+
+  alertas = {
+    llave_cuenta_servicio = {
+      titulo = "Se creó una llave de cuenta de servicio"
+      accion = "El proyecto no usa llaves. Si no fuiste tú, bórrala y revisa los accesos."
+      filtro = <<-EOT
+        logName="projects/${var.project_id}/logs/cloudaudit.googleapis.com%2Factivity"
+        protoPayload.methodName=~"(Create|Upload)ServiceAccountKey$"
+      EOT
+    }
+    cambio_permisos = {
+      titulo = "Cambiaron los permisos"
+      accion = "Es normal tras un `terraform apply`. En otro caso, revisa quién hizo el cambio."
+      filtro = <<-EOT
+        logName="projects/${var.project_id}/logs/cloudaudit.googleapis.com%2Factivity"
+        protoPayload.methodName=~"(?i)(SetIamPolicy|setIamPermissions|DatasetService\.(Update|Patch)Dataset)$"
+      EOT
+    }
+    llave_kms = {
+      titulo = "Se desactivó o destruyó una versión de llave KMS"
+      accion = "Sin la llave, los datos no se pueden leer. Restaura la versión antes de que venza el plazo."
+      filtro = <<-EOT
+        logName="projects/${var.project_id}/logs/cloudaudit.googleapis.com%2Factivity"
+        protoPayload.methodName=~"(Destroy|Update)CryptoKeyVersion$"
+      EOT
+    }
+    lectura_raw = {
+      titulo = "Alguien distinto de sa-etl leyó un PDF original"
+      accion = "Los PDF tienen datos identificables. Confirma que la lectura estaba autorizada."
+      filtro = <<-EOT
+        logName="projects/${var.project_id}/logs/cloudaudit.googleapis.com%2Fdata_access"
+        resource.type="gcs_bucket"
+        resource.labels.bucket_name="${module.bucket_raw.nombre}"
+        protoPayload.methodName="storage.objects.get"
+        NOT protoPayload.authenticationInfo.principalEmail="${module.iam.correos["sa-etl"]}"
+      EOT
+    }
+  }
+
+  depends_on = [module.project_base]
+}

@@ -29,3 +29,9 @@ variable "billing_account" {
   type        = string
   sensitive   = true
 }
+
+variable "correo_alertas" {
+  description = "Correo que recibe las alertas. Solo en terraform.tfvars."
+  type        = string
+  sensitive   = true
+}
