@@ -45,7 +45,8 @@ resource "google_monitoring_alert_policy" "this" {
     display_name = each.value.titulo
 
     condition_matched_log {
-      filter = each.value.filtro
+      # Quita los \r que deja un editor de Windows (CRLF).
+      filter = replace(each.value.filtro, "\r", "")
     }
   }
 

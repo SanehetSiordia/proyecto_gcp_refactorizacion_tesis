@@ -17,8 +17,9 @@ resource "google_bigquery_dataset" "this" {
   description = each.value.descripcion
   location    = var.region
 
-  delete_contents_on_destroy = false
-  deletion_policy            = var.deletion_policy
+  delete_contents_on_destroy  = false
+  default_table_expiration_ms = var.expiracion_tablas_dias == null ? null : var.expiracion_tablas_dias * 86400000
+  deletion_policy             = var.deletion_policy
 
   default_encryption_configuration {
     kms_key_name = var.kms_key_id

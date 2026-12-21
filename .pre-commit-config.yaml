@@ -65,6 +65,12 @@ repos:
         entry: terraform -chdir=infra/terraform/envs/prod validate
         files: ^infra/terraform/.*\.tf$
         pass_filenames: false
+      - id: terraform-validate-dev
+        name: Validar Terraform (dev)
+        language: system
+        entry: terraform -chdir=infra/terraform/envs/dev validate
+        files: ^infra/terraform/.*\.tf$
+        pass_filenames: false
       - id: tflint
         name: Revisar Terraform con TFLint
         language: system

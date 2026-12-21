@@ -1,19 +1,19 @@
 output "apis" {
   description = "APIs administradas por Terraform."
-  value       = module.project_base.apis
+  value       = module.fundacion.apis
 }
 
 output "bucket_raw" {
   description = "Bucket de los PDF originales."
-  value       = module.bucket_raw.nombre
+  value       = module.fundacion.bucket_raw
 }
 
 output "datasets" {
   description = "Datasets de BigQuery."
-  value       = module.bigquery.datasets
+  value       = module.fundacion.datasets
 }
 
 output "alertas" {
   description = "Alertas de seguridad activas."
-  value       = module.monitoring.alertas
+  value       = module.fundacion.alertas
 }
