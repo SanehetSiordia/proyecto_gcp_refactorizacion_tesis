@@ -22,6 +22,11 @@ variable "rotacion_dias" {
   description = "Días entre rotaciones automáticas."
   type        = number
   default     = 90
+
+  validation {
+    condition     = var.rotacion_dias >= 1 && var.rotacion_dias <= 90
+    error_message = "La rotación debe ser de 1 a 90 días."
+  }
 }
 
 variable "deletion_policy" {

@@ -5,6 +5,8 @@ resource "google_kms_key_ring" "this" {
 }
 
 resource "google_kms_crypto_key" "this" {
+  #checkov:skip=CKV_GCP_82:La protege deletion_policy = PREVENT
+  #checkov:skip=CKV_GCP_43:La variable rotacion_dias limita la rotación a 90 días
   for_each = var.llaves
 
   name            = each.value

@@ -10,6 +10,8 @@ resource "google_kms_crypto_key_iam_member" "gcs" {
 }
 
 resource "google_storage_bucket" "this" {
+  #checkov:skip=CKV_GCP_62:Los accesos se registran con Data Access audit logs
+
   project       = var.project_id
   name          = var.nombre
   location      = var.region
