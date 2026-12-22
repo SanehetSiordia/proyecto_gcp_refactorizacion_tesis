@@ -1,0 +1,4 @@
+project_id = "tesis-dbvector-llms"
+env        = "prod"
+billing_account = "XXXXXX-XXXXXX-XXXXXX"
+correo_alertas  = "correo@example.com"

@@ -49,3 +49,38 @@ repos:
         language: pygrep
         entry: '(?i)nss\s*[:=]?\s*\d{10,11}'
         exclude: ^tests/fixtures/
+
+  # 6. Terraform: formato, validez, malas prácticas y seguridad
+  - repo: local
+    hooks:
+      - id: terraform-fmt
+        name: Formato de Terraform
+        language: system
+        entry: terraform fmt -recursive -check -diff infra/terraform
+        files: ^infra/terraform/.*\.(tf|tfvars)$
+        pass_filenames: false
+      - id: terraform-validate
+        name: Validar Terraform (prod)
+        language: system
+        entry: terraform -chdir=infra/terraform/envs/prod validate
+        files: ^infra/terraform/.*\.tf$
+        pass_filenames: false
+      - id: terraform-validate-dev
+        name: Validar Terraform (dev)
+        language: system
+        entry: terraform -chdir=infra/terraform/envs/dev validate
+        files: ^infra/terraform/.*\.tf$
+        pass_filenames: false
+      - id: tflint
+        name: Revisar Terraform con TFLint
+        language: system
+        entry: tflint --chdir=infra/terraform --recursive
+        files: ^infra/terraform/.*\.tf$
+        pass_filenames: false
+      - id: checkov
+        name: Revisar seguridad con Checkov
+        language: python
+        additional_dependencies: ["checkov==3.4.15"]
+        entry: python -m checkov.main -d infra/terraform --framework terraform --compact --quiet --skip-download
+        files: ^infra/terraform/.*\.tf$
+        pass_filenames: false
