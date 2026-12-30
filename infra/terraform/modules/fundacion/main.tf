@@ -3,7 +3,8 @@ module "project_base" {
 
   project_id = var.project_id
 
-  apis = setunion(var.apis_extra, [
+  apis = setunion(var.apis_extra, var.escaneo_vulnerabilidades ? ["containerscanning.googleapis.com"] : [], [
+    "artifactregistry.googleapis.com",
     "bigquery.googleapis.com",
     "cloudkms.googleapis.com",
     "cloudresourcemanager.googleapis.com",
@@ -13,6 +14,7 @@ module "project_base" {
     "monitoring.googleapis.com",
     "serviceusage.googleapis.com",
     "storage.googleapis.com",
+    "sts.googleapis.com",
   ])
 }
 
@@ -70,6 +72,44 @@ module "iam" {
     sa-sql-runner = {
       descripcion = "Transforma los datos anonimizados en BigQuery"
       roles       = ["roles/bigquery.jobUser"]
+    }
+  }
+
+  depends_on = [module.project_base]
+}
+
+# Federación sin llaves: GitHub Actions cambia su token OIDC por uno de GCP.
+module "github_wif" {
+  source = "../github_wif"
+
+  project_id      = var.project_id
+  repositorio_id  = var.github.repositorio_id
+  propietario_id  = var.github.propietario_id
+  refs_permitidas = var.github.refs_permitidas
+
+  depends_on = [module.project_base]
+}
+
+module "imagenes" {
+  source = "../artifact_registry"
+
+  project_id  = var.project_id
+  region      = var.region
+  nombre      = "ehr"
+  descripcion = "Imágenes de los servicios de Cloud Run del pipeline"
+
+  escaneo_vulnerabilidades = var.escaneo_vulnerabilidades
+
+  labels = {
+    componente = "imagenes"
+    fase       = "procesamiento"
+  }
+
+  # Acceso directo de los workflows, sin cuenta de servicio intermedia.
+  accesos = {
+    github = {
+      rol     = "roles/artifactregistry.writer"
+      miembro = module.github_wif.principal_repositorio
     }
   }
 

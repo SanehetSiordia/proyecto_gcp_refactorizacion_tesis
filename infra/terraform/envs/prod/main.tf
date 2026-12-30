@@ -13,6 +13,14 @@ module "fundacion" {
   region         = var.region
   correo_alertas = var.correo_alertas
 
+  # Solo main publica imágenes en prod.
+  github = {
+    repositorio_id  = "1477253037"
+    propietario_id  = "113056150"
+    refs_permitidas = ["refs/heads/main"]
+  }
+  escaneo_vulnerabilidades = true
+
   apis_extra = [
     "billingbudgets.googleapis.com",
     "cloudbilling.googleapis.com",
