@@ -35,3 +35,17 @@ variable "retencion_logs_dias" {
   description = "Días que se conservan los registros del bucket _Default."
   type        = number
 }
+
+variable "github" {
+  description = "Repositorio de GitHub cuyos workflows pueden autenticarse, por ID numérico."
+  type = object({
+    repositorio_id  = string
+    propietario_id  = string
+    refs_permitidas = list(string)
+  })
+}
+
+variable "escaneo_vulnerabilidades" {
+  description = "Escanea las imágenes al subirlas a Artifact Registry."
+  type        = bool
+}

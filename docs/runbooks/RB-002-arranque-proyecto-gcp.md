@@ -96,7 +96,7 @@ gcloud iam roles create terraformFoundation --project=$P --title="Terraform Foun
 ## 7. Roles de `sa-terraform` en el proyecto
 
 ```bash
-for R in roles/browser roles/serviceusage.serviceUsageAdmin roles/cloudkms.admin roles/monitoring.notificationChannelEditor projects/$P/roles/terraformBucketAdmin projects/$P/roles/terraformFoundation; do gcloud projects add-iam-policy-binding $P --member="serviceAccount:$SA" --role="$R" --condition=None --format="value(etag)"; done
+for R in roles/browser roles/serviceusage.serviceUsageAdmin roles/cloudkms.admin roles/artifactregistry.admin roles/iam.workloadIdentityPoolAdmin roles/monitoring.notificationChannelEditor projects/$P/roles/terraformBucketAdmin projects/$P/roles/terraformFoundation; do gcloud projects add-iam-policy-binding $P --member="serviceAccount:$SA" --role="$R" --condition=None --format="value(etag)"; done
 gcloud projects add-iam-policy-binding $P --member="serviceAccount:$SA" --role="roles/resourcemanager.projectIamAdmin" --condition="^#^title=roles_permitidos#expression=api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/bigquery.jobUser', 'roles/dlp.user', 'roles/aiplatform.user'])" --format="value(etag)"
 ```
 
@@ -115,7 +115,7 @@ gcloud projects get-iam-policy $P --flatten=bindings --filter="bindings.members:
 gcloud storage ls gs://$P-tfstate --impersonate-service-account=$SA && echo "impersonación OK"
 ```
 
-Esperado: 7 roles, `roles_permitidos` solo en `projectIamAdmin`, e `impersonación OK`.
+Esperado: 9 roles, `roles_permitidos` solo en `projectIamAdmin`, e `impersonación OK`.
 
 ## 9. Primera ejecución de Terraform
 

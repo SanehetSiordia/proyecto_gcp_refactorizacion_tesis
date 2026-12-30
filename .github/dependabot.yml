@@ -1,0 +1,36 @@
+# Actualizaciones mensuales y agrupadas: pocas PR, cada una con todo lo de su ecosistema.
+# cooldown: espera 7 días tras cada versión nueva; si alguien publica una versión maliciosa,
+# suele detectarse y retirarse antes.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      acciones:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: terraform
+    directories:
+      - /infra/terraform/envs/prod
+      - /infra/terraform/envs/dev
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      terraform:
+        patterns: ["*"]

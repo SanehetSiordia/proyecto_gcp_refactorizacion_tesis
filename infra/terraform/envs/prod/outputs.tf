@@ -17,3 +17,13 @@ output "alertas" {
   description = "Alertas de seguridad activas."
   value       = module.fundacion.alertas
 }
+
+output "imagenes" {
+  description = "Prefijo de las imágenes en Artifact Registry."
+  value       = module.fundacion.imagenes
+}
+
+output "wif_provider" {
+  description = "Provider de Workload Identity para google-github-actions/auth."
+  value       = module.fundacion.wif_provider
+}

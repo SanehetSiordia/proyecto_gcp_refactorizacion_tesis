@@ -233,7 +233,8 @@ proyecto_gcp_refactorizacion_tesis/
 ├── README.md · README_PLAN.md · pyproject.toml · uv.lock · Dockerfile · .pre-commit-config.yaml
 ├── infra/terraform/
 │   ├── envs/{dev,prod}/        # variables por ambiente
-│   └── modules/{fundacion, project_base, kms, storage, pubsub, cloudrun, bigquery, dlp, iam, monitoring, budget}
+│   └── modules/{fundacion, project_base, kms, storage, pubsub, cloudrun, bigquery, dlp, iam, monitoring, budget,
+│                artifact_registry, github_wif}
 │                               # fundacion agrupa los módulos comunes a dev y prod
 ├── src/ehr_pipeline/
 │   ├── config/                 # Settings
@@ -245,10 +246,12 @@ proyecto_gcp_refactorizacion_tesis/
 │   │                           # EgresoParser, LaboratorioParser · ParserRegistry · patterns/ (regex de la tesis)
 │   ├── normalization/          # LabValueNormalizer, UnitNormalizer, VitalSignsNormalizer, TextNormalizer
 │   ├── labeling/               # Cie10Catalog, LabelResolver
-│   ├── privacy/                # Deidentifier (interfaz) → DlpDeidentifier, FakeDeidentifier · Pseudonymizer
-│   ├── persistence/            # Repository (interfaz) → BigQueryRepository, InMemoryRepository · GcsBlobReader
+│   ├── privacy/                # Deidentifier (concreto) con dos puertos: Pseudonymizer → KmsPseudonymizer
+│   │                           # y TextMasker → DlpTextMasker · fakes: HmacPseudonymizer, RegexTextMasker
+│   ├── persistence/            # Repository, BlobReader, IngestionLedger (puertos) → BigQueryRepository,
+│   │                           # GcsBlobReader · fakes en memoria
 │   ├── vectorization/          # SectionChunker · (los embeddings se generan en SQL)
-│   ├── pipeline/               # DocumentPipeline (orquesta los pasos 3-5) · IngestionLedger (idempotencia)
+│   ├── pipeline/               # DocumentPipeline (orquesta los pasos 3-5, con idempotencia por IngestionLedger)
 │   ├── entrypoints/            # http_app (push de Pub/Sub) · cli (backfill, reprocess, validate)
 │   └── observability/          # logging estructurado sin datos personales, métricas, run_id
 ├── sql/
@@ -273,11 +276,11 @@ proyecto_gcp_refactorizacion_tesis/
 | `BaseParser` | Extraer los campos de la plantilla. Cada parser declara su `doc_type` y su versión | texto → objeto de dominio con el NSS **todavía en claro** (solo en memoria) |
 | `LabValueNormalizer` | Separar resultado, comparador, unidad y rango, y mapear al catálogo | fila cruda → `LabResultado` |
 | `LabelResolver` | Asignar la etiqueta desde los códigos CIE-10 del egreso | `NotaEgreso` + `Cie10Catalog` → `Etiqueta` |
-| `Deidentifier` | Seudonimizar el NSS, desplazar fechas y enmascarar texto libre | objeto de dominio → objeto anonimizado. **Es el único punto por el que los datos pueden salir del proceso** |
+| `Deidentifier` | Seudonimizar el NSS, desplazar fechas y enmascarar texto libre. Es una clase concreta que combina dos puertos: `Pseudonymizer` (seudónimo, hash de identificadores y desplazamiento de fechas) y `TextMasker` (enmascarado del texto libre en una sola llamada por documento) | `RawDocumento` → `DocumentoAnonimizado`. **Es el único punto por el que los datos pueden salir del proceso** |
 | `Repository` | Escribir en `stg` y en el registro de ingesta | objetos anonimizados → filas |
 | `DocumentPipeline` | Orquestar extraer → clasificar → parsear → normalizar → anonimizar → persistir, con idempotencia por sha256 | evento GCS → resultado (OK, DUPLICADO o CUARENTENA) |
 
-**Regla de tipos:** un objeto que todavía contiene el NSS es de un tipo distinto (por ejemplo `RawNota`) al que acepta `Repository` (`DeidentifiedNota`). Así, guardar datos sin anonimizar es imposible por diseño.
+**Regla de tipos:** un objeto que todavía contiene el NSS es de un tipo distinto (`RawDocumento`) al que acepta `Repository` (`DocumentoAnonimizado`). Así, guardar datos sin anonimizar es imposible por diseño: `mypy --strict` lo rechaza (hay una prueba que lo comprueba) y el fake de `Repository` también lo rechaza en tiempo de ejecución.
 
 ---
 
@@ -304,7 +307,7 @@ proyecto_gcp_refactorizacion_tesis/
 | BigQuery | Solo datos anonimizados. CMEK en los datasets. IAM por dataset. **Policy tags (Dataplex)** en los cuasi-identificadores. Cuotas de bytes por consulta |
 | Vertex AI | Solo recibe texto anonimizado. La conexión de BigQuery tiene su propia cuenta de servicio con `aiplatform.user`. Revisar que no se retengan datos para entrenamiento |
 | Auditoría | **Data Access audit logs** activos para GCS, BigQuery, DLP y KMS. Exclusión de payloads en los logs de la aplicación (registrar `doc_id`, nunca texto ni NSS). Sink de auditoría con retención definida. ✅ **Implementado (2026-12-21):** Storage, KMS y DLP con `ADMIN_READ`, `DATA_READ` y `DATA_WRITE` (BigQuery los registra siempre). En lugar de un sink, el bucket `_Default` conserva los registros 365 días en prod y 30 en dev. Cuatro alertas por correo: llave de cuenta de servicio creada, cambio de permisos, versión de llave KMS desactivada o destruida, y lectura de un PDF del bucket raw por alguien distinto de `sa-etl` |
-| CI/CD | Workload Identity Federation. `gitleaks` y `detect-secrets` en pre-commit. Dependabot o Renovate. Revisión de Terraform (`tflint`, `checkov`). ✅ `terraform fmt`, `validate` (prod y dev), `tflint` y `checkov` corren en pre-commit desde el 2026-12-21; las reglas omitidas llevan su motivo junto al recurso. WIF se configura en el paso 3, junto con el primer flujo de CI |
+| CI/CD | Workload Identity Federation. `gitleaks` y `detect-secrets` en pre-commit. Dependabot o Renovate. Revisión de Terraform (`tflint`, `checkov`). ✅ `terraform fmt`, `validate` (prod y dev), `tflint` y `checkov` corren en pre-commit desde el 2026-12-21; las reglas omitidas llevan su motivo junto al recurso. WIF se configura en el paso 3, junto con el primer flujo de CI. ✅ **Implementado (2026-12-30):** GitHub Actions con `pytest` (cobertura mínima de 90 %) y todos los hooks; acciones y hooks fijados por SHA; `actionlint` y `zizmor`; Dependabot mensual con 7 días de espera. WIF directo (sin cuenta de servicio): pool `github` cuya condición exige el ID numérico del repositorio y de su dueño, y en prod además `refs/heads/main`; los workflows solo tienen `artifactregistry.writer` sobre el repositorio `ehr`. El CI no corre mientras el budget de Actions de la cuenta de GitHub esté en $0 sin método de pago; mientras tanto, `pre-commit` local es el control |
 | Laptop / GitHub | Ver 6.5 |
 
 ### 6.3 Cuentas de servicio (mínimo privilegio)
@@ -413,7 +416,7 @@ El proyecto vive dentro de la organización de la Universidad de Guadalajara. Es
 ## 8. Reproducibilidad, calidad y operación
 
 * **Entorno:**
-  * Python 3.12, con dependencias fijadas en `uv.lock` (o `poetry.lock`).
+  * Python 3.13, con dependencias fijadas en `uv.lock` (`uv` ≥ 0.13).
   * Imagen Docker con digest fijo.
   * pdfminer.six y pdfplumber en versiones actuales: hay que validar que las regex sigan funcionando, porque el espaciado del texto cambia entre versiones.
 * **Infraestructura:** todo en Terraform. Un `make plan` / `make apply` por ambiente.
@@ -454,7 +457,7 @@ Cada paso termina con una **revisión conjunta**: tú me compartes el código o 
 | **0. Prerrequisitos y gobierno** | Fijar lo ético y lo legal y las decisiones D1 a D6 | ✅ Autorización del protocolo para usar la nube (acceso privado, sin residencia en México). ✅ Región `us-central1`. ✅ Proyecto `tesis-dbvector-llms` en la organización `udg.mx`, con Free Trial activo. ✅ Políticas heredadas revisadas: ninguna aplica (6.4). ✅ Gasto previo identificado y proyectos ajenos eliminados (7.1). ✅ Budget de cuenta creado. ✅ Owner de respaldo (Gmail del alumno). ✅ Sin instancias de Cloud SQL. ⏸️ Grupo `ehr-study-members` diferido (no hay otros integrantes en GCP por ahora). 📝 Borrador de [ADR-000](docs/adr/ADR-000-gobierno-cuenta-region-facturacion.md). ✅ Verificación en dos pasos en ambas cuentas. ✅ Referencia del dictamen (Ref. 09-B5-61-2800/202100/). ✅ Re-aprobación posterior a 2022 confirmada (copia del dictamen pendiente de archivar). ✅ [ADR-000](docs/adr/ADR-000-gobierno-cuenta-region-facturacion.md) aceptado. **Paso 0 cerrado (2026-12-12)** | Constancia de la autorización archivada. Políticas heredadas documentadas. ADR-000 registrado |
 | **1. Higiene y repositorio nuevo** | Que ningún dato personal llegue a git ni a la nube sin control | Inventario de datos personales (6.5). Revisión de GitHub. Repositorio `proyecto_gcp_refactorizacion_tesis` con la estructura 5.2, pre-commit (`ruff`, `mypy`, `gitleaks`) y `.gitignore` estricto | `gitleaks` limpio. Ningún archivo con datos reales en git ✅ **Paso 1 completado (2026-12-13):** inventario (6.5); GitHub de la tesis revisado sin datos personales; repositorio privado con `.gitignore`, `.gitattributes` (LF) y pre-commit (`gitleaks`, `no-nss`, `ruff`, `mypy`); estructura de carpetas, plan, ADR-000 y diagrama en `feature-inicio`; 1,101 archivos sensibles (≈275 MB) migrados a un contenedor VeraCrypt con respaldo verificado por SHA-256 en USB, originales borrados y espacio libre sobrescrito con `cipher /w` (runbook RB-001, que se guarda **fuera del repositorio** porque describe rutas y ubicaciones de los datos locales). Pendiente: PR de `feature-inicio` a `main` |
 | **2. Fundación GCP (Terraform)** | Base segura y barata | Proyecto prod (`tesis-dbvector-llms`, ya existe: se importa a Terraform) y proyecto dev, APIs, budget, KMS, bucket Coldline, datasets vacíos, cuentas de servicio con IAM, audit logs, **controles de 6.4** que la organización no cubra. Artifact Registry y WIF pasan al paso 3 | `terraform plan` sin diferencias. Revisión IAM y CIS básica. Budget activo. Controles de 6.4 verificados ✅ **Paso 2 completado (2026-12-21)** en la rama `feature-base-gcp-terraform`: arranque sin llaves con `sa-terraform` impersonada ([RB-002](docs/runbooks/RB-002-arranque-proyecto-gcp.md)); estado en GCS por ambiente; budget importado; llaves CMEK `raw` y `bigquery` con rotación de 90 días; bucket raw Coldline con versiones y retención; 4 datasets con accesos por cuenta; 3 cuentas del pipeline; audit logs y 4 alertas por correo (la de cambio de permisos, probada de principio a fin); `fmt`, `validate`, `tflint` y `checkov` en pre-commit; módulo `fundacion` común y `dev` permanente. `terraform plan` sin diferencias en prod y dev. Pendiente: PR a `main` |
-| **3. Paquete base y dominio** | Esqueleto orientado a objetos y testeable | `config`, `domain`, `observability`, interfaces (puertos) y fakes. Primeras pruebas. Artifact Registry (con escaneo de vulnerabilidades) y Workload Identity Federation para GitHub Actions, movidos del paso 2 | `pytest` en verde. `mypy --strict` en `domain` |
+| **3. Paquete base y dominio** | Esqueleto orientado a objetos y testeable | `config`, `domain`, `observability`, interfaces (puertos) y fakes. Primeras pruebas. Artifact Registry (con escaneo de vulnerabilidades) y Workload Identity Federation para GitHub Actions, movidos del paso 2 | `pytest` en verde. `mypy --strict` en `domain` ✅ **Paso 3 completado (2026-12-30)** en la rama `feature-paso3-paquete-base`: paquete `ehr-pipeline` con `uv`, Python 3.13 y `mypy --strict` en todo `src`; `Settings` por ambiente; logs JSON con lista de campos permitidos y redacción de NSS, CURP y correo; dominio inmutable con tipos `RawDocumento` y `DocumentoAnonimizado` separados; puertos de extracción, persistencia y anonimización con sus fakes; `Deidentifier` concreto; 71 pruebas con 100 % de cobertura. CI en GitHub Actions (6.2). Artifact Registry `ehr` en prod y dev (etiquetas inmutables, limpieza automática y escaneo de vulnerabilidades solo en prod) y WIF para GitHub Actions; `terraform plan` sin diferencias en los dos ambientes. Pendiente: PR a `main` |
 | **4. Extracción y clasificación** | Portar la lógica de la tesis a clases | `PdfTextExtractor`, `DocumentClassifier`, los 4 parsers (incluido **interconsulta**, nuevo), `Cie10Catalog` (recuperar o reconstruir H2) y el CLI `validate` para la prueba de paridad local | Paridad con el dump de MySQL (conteos por tabla y una muestra de campos ≥ 98 %, con las diferencias explicadas). Conteo de cohorte conciliado (H6) |
 | **5. Anonimización** | Garantizar que solo salgan datos anonimizados | Plantillas DLP (JSON + Terraform), `Pseudonymizer` con KMS, desplazamiento de fechas por paciente, separación de tipos `Raw` / `Deidentified` | Prueba de fuga: 0 coincidencias de NSS, CURP o nombres en una muestra revisada a mano. Intervalos entre fechas conservados |
 | **6. Esquema y carga a BigQuery** | Tablas estructuradas en BigQuery | DDL de `ehr_ops`, `ehr_stg`, `ehr_core` y `ehr_vector`. `LabValueNormalizer` y `cat_determinacion`. MERGE de stg a core. Vistas `v_cohorte` y `v_labs_wide`. Runner SQL | Aserciones de calidad en verde. `v_labs_wide` reproduce la matriz de la tesis (alrededor de 91 columnas) |
