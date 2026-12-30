@@ -1,0 +1,80 @@
+# CI sin credenciales de GCP: lint, tipos, pruebas y los mismos hooks que en local.
+# Las acciones van fijadas por SHA (no por etiqueta) para que nadie pueda cambiarlas por debajo;
+# Dependabot propone las actualizaciones.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_FROZEN: "1"
+  TF_IN_AUTOMATION: "1"
+
+jobs:
+  pruebas:
+    name: Pruebas (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Instalar dependencias
+        run: uv sync
+
+      - name: pytest con cobertura
+        run: uv run pytest --cov --cov-report=term-missing
+
+  hooks:
+    name: Hooks de pre-commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.66.0
+
+      - name: Instalar dependencias
+        run: uv sync
+
+      # validate necesita los módulos y providers; sin backend no toca el estado ni GCP.
+      - name: terraform init sin backend
+        run: |
+          terraform -chdir=infra/terraform/envs/prod init -backend=false -input=false
+          terraform -chdir=infra/terraform/envs/dev init -backend=false -input=false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: pre-commit en todos los archivos
+        run: uvx pre-commit@4.7.0 run --all-files --show-diff-on-failure

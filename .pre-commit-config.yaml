@@ -5,13 +5,13 @@
 repos:
   # 1. Secretos: llaves de GCP, tokens, contraseñas
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.0
+    rev: 6eaad039603a4de39fddd1cf5f727391efe9974e  # frozen: v8.30.0
     hooks:
       - id: gitleaks
 
   # 2. Higiene general y archivos pesados (un PDF o un dataset pesan más de 500 KB)
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
     hooks:
       - id: check-added-large-files
         args: ["--maxkb=500"]
@@ -28,7 +28,7 @@ repos:
 
   # 3. Lint y formato de Python
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.7
+    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4  # frozen: v0.17.7
     hooks:
       - id: ruff-check
         args: [--fix]
@@ -87,3 +87,15 @@ repos:
         entry: python -m checkov.main -d infra/terraform --framework terraform --compact --quiet --skip-download
         files: ^infra/terraform/.*\.tf$
         pass_filenames: false
+
+  # 7. GitHub Actions: sintaxis (actionlint) y seguridad (zizmor)
+  - repo: https://github.com/Mateusz-Grzelinski/actionlint-py
+    rev: 805f85e558841bf4d852335e036b33d2b26be1cc  # frozen: v1.7.12.25
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: a8821fe59d8acea05adef9c37bbe982230518200  # frozen: v1.34.0
+    hooks:
+      - id: zizmor
+        args: [--offline]
