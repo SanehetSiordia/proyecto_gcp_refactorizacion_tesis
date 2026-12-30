@@ -14,11 +14,11 @@ dev = [
     "mypy>=2.5",
     "pytest>=9.2",
     "pytest-cov>=7.1",
-    "ruff==0.17.7"  # misma versión que el hook de pre-commit,
+    "ruff==0.17.8"  # misma versión que el hook de pre-commit,
 ]
 
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["uv_build>=0.13,<0.15"]
 build-backend = "uv_build"
 
 [tool.uv]
