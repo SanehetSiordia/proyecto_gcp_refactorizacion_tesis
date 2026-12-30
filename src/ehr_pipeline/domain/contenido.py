@@ -41,6 +41,7 @@ class SignosVitales(ModeloDominio):
 class Seccion(ModeloDominio):
     """Sección de texto libre de una nota (motivo, interrogatorio, plan...)."""
 
+    campos_estructurados: ClassVar[frozenset[str]] = frozenset({"nombre"})
     nombre: Annotated[str, Field(min_length=1)]
     texto: str
 
@@ -86,6 +87,7 @@ class NotaInterconsulta(Nota):
 
 class NotaEgreso(Nota):
     doc_type: ClassVar[DocType] = DocType.EGRESO
+    campos_estructurados: ClassVar[frozenset[str]] = frozenset({"codigos_cie10"})
     fecha_ingreso: date
     codigos_cie10: tuple[CodigoCie10, ...] = ()
 
@@ -102,6 +104,10 @@ class LabResultadoCrudo(ModeloDominio):
     El ``LabValueNormalizer`` del paso 6 separa número, comparador y unidad.
     """
 
+    campos_estructurados: ClassVar[frozenset[str]] = frozenset(
+        {"panel", "determinacion", "resultado", "unidad", "valor_normal"}
+    )
+
     panel: str
     determinacion: str
     resultado: str
@@ -117,6 +123,7 @@ class Laboratorio(Contenido):
     """
 
     doc_type: ClassVar[DocType] = DocType.LABORATORIO
+    campos_identificador: ClassVar[frozenset[str]] = frozenset({"folio_orden"})
     folio_orden: Annotated[str, Field(min_length=1)]
     edad: Annotated[int, Field(ge=0, le=120)] | None = None
     servicio_solicita: str | None = None
